@@ -42,6 +42,7 @@ urlpatterns = [
     path('account/request-owner/', account_views.request_owner, name='request_owner'),
     path('account/saved/', account_views.saved_spots, name='saved_spots'),
     path('account/reviews/', account_views.my_reviews, name='my_reviews'),
+    path('check-in/', account_views.mood_checkin, name='mood_checkin'),
 
     # Forgot password (Django's built-in flow; in development the email is printed in the runserver console)
     path('password-reset/', auth_views.PasswordResetView.as_view(
