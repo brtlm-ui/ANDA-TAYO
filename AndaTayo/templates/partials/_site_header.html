@@ -10,8 +10,6 @@
             <a href="{% url 'home' %}" class="whitespace-nowrap hover:text-ink {% if request.resolver_match.url_name == 'home' %}font-bold text-ink{% endif %}">Discover</a>
             <a href="{% url 'spot_list' %}" class="whitespace-nowrap hover:text-ink {% if request.resolver_match.url_name == 'spot_list' %}font-bold text-ink{% endif %}">Spots</a>
             <a href="{% url 'map_explorer' %}" class="whitespace-nowrap hover:text-ink {% if request.resolver_match.url_name == 'map_explorer' %}font-bold text-ink{% endif %}">Map</a>
-            <a href="{% url 'home' %}#moods" class="whitespace-nowrap hover:text-ink">Mood Categories</a>
-            <a href="{% url 'home' %}#tales" class="whitespace-nowrap hover:text-ink">Tales</a>
             <a href="{% url 'about' %}" class="whitespace-nowrap hover:text-ink {% if request.resolver_match.url_name == 'about' %}font-bold text-ink{% endif %}">About Us</a>
         </nav>
 
