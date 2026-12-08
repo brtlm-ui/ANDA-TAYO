@@ -3,7 +3,7 @@ from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
 from .icons import svg
-from .models import Amenity, Bookmark, Mood, Profile, Review, Spot
+from .models import Amenity, Bookmark, Mood, MoodCheckIn, Profile, Review, Spot
 
 LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'
 LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'
@@ -76,3 +76,10 @@ class ProfileAdmin(admin.ModelAdmin):
 @admin.register(Bookmark)
 class BookmarkAdmin(admin.ModelAdmin):
     list_display = ('user', 'spot', 'created_at')
+
+
+@admin.register(MoodCheckIn)
+class MoodCheckInAdmin(admin.ModelAdmin):
+    list_display = ('user', 'date', 'period', 'feeling', 'experience')
+    list_filter = ('period', 'feeling', 'experience', 'date')
+    readonly_fields = ('created_at',)
