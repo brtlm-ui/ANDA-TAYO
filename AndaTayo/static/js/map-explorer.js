@@ -177,6 +177,7 @@
         if (distanceText(spot)) top.appendChild(el('span', 'whitespace-nowrap text-[11px] font-bold text-stone-600', distanceText(spot)));
         info.appendChild(top);
         info.appendChild(el('p', 'truncate text-sm font-extrabold', spot.name));
+        if (spot.recommendation) info.appendChild(el('p', 'text-[11px] font-semibold text-amber-800', spot.recommendation));
         var line = (spot.rating ? '★ ' + spot.rating + ' (' + spot.reviews + ')  ·  ' : '') +
                    spot.price.level + ' from ₱' + spot.price.starts_at;
         info.appendChild(el('p', 'text-[11px] text-stone-500', line));
@@ -269,6 +270,7 @@
         state.amenities.forEach(function (a) { p.append('amenity', a); });
         if (state.mood) p.set('mood', state.mood);
         if (state.q) p.set('q', state.q);
+        if (initial.checkin_id) p.set('checkin', initial.checkin_id);
         return p.toString();
     }
 
