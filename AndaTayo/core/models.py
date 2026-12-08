@@ -222,3 +222,36 @@ class Bookmark(models.Model):
 
     def __str__(self):
         return f'{self.user} saved {self.spot}'
+
+
+class MoodCheckIn(models.Model):
+    """A lightweight daily check-in and the recommendations shown for it."""
+
+    AM, PM = 'AM', 'PM'
+    PERIOD_CHOICES = [(AM, 'Morning'), (PM, 'Evening')]
+    FEELING_CHOICES = [
+        ('calm', 'Calm'), ('energized', 'Energized'), ('curious', 'Curious'),
+        ('tired', 'A little tired'), ('social', 'Ready to socialize'),
+    ]
+    EXPERIENCE_CHOICES = [
+        ('focus', 'Get some focused work done'), ('unwind', 'Take it easy'),
+        ('food', 'Find something good to eat'), ('social', 'Catch up with friends'),
+        ('explore', 'Explore somewhere new'),
+    ]
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='mood_checkins')
+    date = models.DateField()
+    period = models.CharField(max_length=2, choices=PERIOD_CHOICES)
+    feeling = models.CharField(max_length=20, choices=FEELING_CHOICES)
+    experience = models.CharField(max_length=20, choices=EXPERIENCE_CHOICES)
+    max_price = models.PositiveIntegerField(default=500)
+    preferences = models.JSONField(default=list, blank=True)
+    suggested_spots = models.ManyToManyField(Spot, blank=True, related_name='recommendation_checkins')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-date', '-created_at']
+        constraints = [models.UniqueConstraint(fields=['user', 'date', 'period'], name='one_checkin_per_user_period_day')]
+
+    def __str__(self):
+        return f'{self.user} {self.date} {self.period}'
