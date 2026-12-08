@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}Daily check-in{% endblock %}
+{% block content %}
+<section class="mx-auto max-w-2xl px-5 py-12">
+  <div class="card p-6 sm:p-9">
+    <p class="eyebrow">A quick {{ period }} check-in</p>
+    <h1 class="mt-2 text-3xl font-extrabold tracking-tight">What sounds good today?</h1>
+    <p class="mt-2 text-sm text-stone-600">A few taps help us find a tambayan that fits your day. This is just for recommendations.</p>
+    <form method="post" class="mt-7 space-y-6">{% csrf_token %}
+      <fieldset><legend class="eyebrow mb-2">How are you feeling?</legend><div class="grid gap-2 sm:grid-cols-2">
+      {% for value,label in feeling_choices %}<label class="card flex cursor-pointer items-center gap-2 p-3"><input required type="radio" name="feeling" value="{{ value }}"><span>{{ label }}</span></label>{% endfor %}</div>{% if errors.feeling %}<p class="text-sm text-red-700">{{ errors.feeling }}</p>{% endif %}</fieldset>
+      <fieldset><legend class="eyebrow mb-2">What kind of outing are you looking for?</legend><div class="space-y-2">
+      {% for value,label in experience_choices %}<label class="card flex cursor-pointer items-center gap-2 p-3"><input required type="radio" name="experience" value="{{ value }}"><span>{{ label }}</span></label>{% endfor %}</div>{% if errors.experience %}<p class="text-sm text-red-700">{{ errors.experience }}</p>{% endif %}</fieldset>
+      <label class="block"><span class="eyebrow mb-2 block">Comfortable spend (₱)</span><input class="field" type="number" name="max_price" min="0" max="10000" value="500" required>{% if errors.max_price %}<span class="text-sm text-red-700">{{ errors.max_price }}</span>{% endif %}</label>
+      <fieldset><legend class="eyebrow mb-2">Anything you’d like nearby? <span class="font-normal normal-case text-stone-500">Optional</span></legend><div class="flex flex-wrap gap-2">
+      {% for a in amenities %}<label class="chip cursor-pointer"><input type="checkbox" name="preferences" value="{{ a.code }}"> {{ a.name }}</label>{% endfor %}</div>{% if errors.preferences %}<p class="text-sm text-red-700">{{ errors.preferences }}</p>{% endif %}</fieldset>
+      <button class="btn btn-brand w-full" type="submit">Find my spots</button>
+    </form>
+  </div>
+</section>
+{% endblock %}
