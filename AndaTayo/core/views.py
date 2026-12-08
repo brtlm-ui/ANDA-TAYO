@@ -11,7 +11,7 @@ from django.views.decorators.http import require_GET, require_POST
 from .forms import AdminSpotForm, ReviewForm, SpotForm
 from .geo import DEFAULT_CENTER, WMSU_COORDS, annotate_distance, within_radius
 from .icons import ICONS
-from .models import Amenity, Bookmark, Mood, Profile, Review, Spot
+from .models import Amenity, Bookmark, Mood, MoodCheckIn, Profile, Review, Spot
 from .roles import admin_required, can_manage_spot, get_profile, is_admin, role_of
 
 
@@ -284,7 +284,16 @@ def spots_api(request):
     filters, errors = parse_map_filters(request.GET)
     if errors:
         return JsonResponse({'errors': errors}, status=400)
-    spots = [serialize_spot(s) for s in find_spots(request.user, filters)]
+    found = list(find_spots(request.user, filters))
+    checkin = None
+    if request.user.is_authenticated and request.GET.get('checkin', '').isdigit():
+        checkin = MoodCheckIn.objects.filter(pk=request.GET['checkin'], user=request.user).first()
+    recommended_ids = list(checkin.suggested_spots.values_list('id', flat=True)) if checkin else []
+    found.sort(key=lambda s: (recommended_ids.index(s.id) if s.id in recommended_ids else len(recommended_ids) + 1))
+    spots = [serialize_spot(s) for s in found]
+    for spot in spots:
+        if spot['id'] in recommended_ids:
+            spot['recommendation'] = f"A fit for your {checkin.get_feeling_display().lower()} mood and plans to {checkin.get_experience_display().lower()}."
     return JsonResponse({
         'count': len(spots),
         'origin': {'lat': filters['lat'], 'lng': filters['lng']} if filters['lat'] is not None else None,
@@ -296,12 +305,23 @@ def spots_api(request):
 def map_explorer(request):
     """Full-screen map. The first batch of spots is embedded as JSON; filters re-query /api/spots/."""
     filters, _errors = parse_map_filters(request.GET)   # bad values are simply ignored here
-    spots = [serialize_spot(s) for s in find_spots(request.user, filters)]
+    found = list(find_spots(request.user, filters))
+    checkin = None
+    if request.user.is_authenticated and request.GET.get('checkin', '').isdigit():
+        checkin = MoodCheckIn.objects.filter(pk=request.GET['checkin'], user=request.user).first()
+    recommended_ids = list(checkin.suggested_spots.values_list('id', flat=True)) if checkin else []
+    found.sort(key=lambda s: (recommended_ids.index(s.id) if s.id in recommended_ids else len(recommended_ids) + 1))
+    spots = [serialize_spot(s) for s in found]
+    for spot in spots:
+        if spot['id'] in recommended_ids:
+            spot['recommendation'] = f"A fit for your {checkin.get_feeling_display().lower()} mood and plans to {checkin.get_experience_display().lower()}."
     return render(request, 'map.html', {
         'initial': {
             'spots': spots,
             'filters': filters,
             'api_url': reverse('spots_api'),
+            'checkin_id': checkin.id if checkin else None,
+            'recommendation_title': 'Picked for you' if checkin else '',
             'default_center': DEFAULT_CENTER,
             'wmsu': WMSU_COORDS,
             'areas': AREA_CENTERS,
