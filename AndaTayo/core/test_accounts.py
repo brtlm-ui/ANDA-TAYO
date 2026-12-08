@@ -7,7 +7,7 @@ from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Bookmark, Mood, Profile, Review, Spot
+from .models import Bookmark, Mood, MoodCheckIn, Profile, Review, Spot
 
 User = get_user_model()
 PASSWORD = 'Tambayan-2026!'
@@ -41,7 +41,7 @@ class SignupAndLoginTests(TestCase):
 
     def test_signup_creates_a_student_and_logs_in(self):
         response = self.signup()
-        self.assertRedirects(response, reverse('home'))
+        self.assertRedirects(response, reverse('mood_checkin'), fetch_redirect_response=False)
         user = User.objects.get(email='ana.reyes@example.com')        # stored lower-case
         self.assertEqual(user.profile.role, Profile.STUDENT)
         self.assertIsNone(user.profile.owner_requested_at)
@@ -64,7 +64,7 @@ class SignupAndLoginTests(TestCase):
     def test_login_with_email_case_insensitive(self):
         make_user('ana@example.com')
         response = self.client.post(reverse('login'), {'email': 'ANA@example.com', 'password': PASSWORD})
-        self.assertRedirects(response, reverse('home'))
+        self.assertRedirects(response, reverse('mood_checkin'), fetch_redirect_response=False)
 
     def test_wrong_password_shows_error(self):
         make_user('ana@example.com')
@@ -81,7 +81,7 @@ class SignupAndLoginTests(TestCase):
         make_user('student@example.com')
         make_user('owner@example.com', role=Profile.OWNER)
         make_admin()
-        for email, url_name in (('student@example.com', 'home'), ('owner@example.com', 'owner_dashboard'),
+        for email, url_name in (('student@example.com', 'mood_checkin'), ('owner@example.com', 'owner_dashboard'),
                                 ('admin@example.com', 'dashboard')):
             response = self.client.post(reverse('login'), {'email': email, 'password': PASSWORD})
             self.assertRedirects(response, reverse(url_name), fetch_redirect_response=False, msg_prefix=email)
@@ -90,10 +90,26 @@ class SignupAndLoginTests(TestCase):
     def test_next_is_followed_but_only_on_this_site(self):
         make_user('ana@example.com')
         response = self.client.post(reverse('login') + '?next=/map/', {'email': 'ana@example.com', 'password': PASSWORD})
-        self.assertRedirects(response, '/map/')
+        self.assertRedirects(response, reverse('mood_checkin'), fetch_redirect_response=False)
         self.client.post(reverse('logout'))
         response = self.client.post(reverse('login') + '?next=https://evil.example/', {'email': 'ana@example.com', 'password': PASSWORD})
-        self.assertRedirects(response, reverse('home'))
+        self.assertRedirects(response, reverse('mood_checkin'), fetch_redirect_response=False)
+
+    def test_checkin_records_answers_and_recommendations_once_per_period(self):
+        user = make_user('ana@example.com')
+        quiet = make_spot(name='Quiet Study Cafe', mood=Mood.objects.get(name='Deep Focus'), category='study_spot')
+        make_spot(name='Social Food Park', mood=Mood.objects.get(name='Barkada Energy'), category='food_park')
+        self.client.force_login(user)
+        response = self.client.post(reverse('mood_checkin'), {
+            'feeling': 'calm', 'experience': 'focus', 'max_price': '200', 'preferences': [],
+        })
+        checkin = MoodCheckIn.objects.get(user=user)
+        self.assertRedirects(response, f"{reverse('map_explorer')}?checkin={checkin.id}", fetch_redirect_response=False)
+        self.assertEqual((checkin.feeling, checkin.experience, checkin.max_price), ('calm', 'focus', 200))
+        self.assertEqual(checkin.suggested_spots.first(), quiet)
+        response = self.client.get(reverse('mood_checkin'))
+        self.assertRedirects(response, f"{reverse('map_explorer')}?checkin={checkin.id}", fetch_redirect_response=False)
+        self.assertEqual(MoodCheckIn.objects.filter(user=user).count(), 1)
 
     def test_remember_me_off_ends_session_with_browser(self):
         make_user('ana@example.com')
