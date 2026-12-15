@@ -176,8 +176,8 @@ verification email is printed to the Django runserver console.
 To configure real SMTP email during first-time setup, answer `y` when `setup.bat` asks
 **Configure SMTP email now?** The prompts default to Gmail's `smtp.gmail.com`, port `587`,
 and TLS; press Enter to accept those values. Enter your Gmail address and a provider-generated
-app password (not your normal account password). The sender address defaults to your Gmail
-address. If you already saved SMTP settings, pressing Enter keeps those values. On first setup,
+app password (not your normal account password). The sender display defaults to `Anda Tayo`
+with your Gmail address. If you already saved SMTP settings, pressing Enter keeps those values. On first setup,
 leaving the Gmail address or app password blank skips SMTP and continues with console email.
 
 ### Create a Gmail app password

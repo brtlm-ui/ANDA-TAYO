@@ -7,6 +7,7 @@ REM ===================================================================
 setlocal
 cd /d "%~dp0"
 if exist "%~dp0email_config.bat" call "%~dp0email_config.bat"
+if defined EMAIL_HOST_USER if /i "%DEFAULT_FROM_EMAIL%"=="%EMAIL_HOST_USER%" set "DEFAULT_FROM_EMAIL=Anda Tayo <%EMAIL_HOST_USER%>"
 echo.
 echo ===== Anda Tayo setup =====
 echo.
@@ -118,7 +119,8 @@ if not defined EMAIL_HOST_PASSWORD (
     echo No app password entered. Keeping console email for this first setup.
     exit /b 1
 )
-if not defined DEFAULT_FROM_EMAIL set "DEFAULT_FROM_EMAIL=%EMAIL_HOST_USER%"
+if not defined DEFAULT_FROM_EMAIL set "DEFAULT_FROM_EMAIL=Anda Tayo <%EMAIL_HOST_USER%>"
+if /i "%DEFAULT_FROM_EMAIL%"=="%EMAIL_HOST_USER%" set "DEFAULT_FROM_EMAIL=Anda Tayo <%EMAIL_HOST_USER%>"
 set /p "DEFAULT_FROM_EMAIL=From address [%DEFAULT_FROM_EMAIL%]: "
 set "EMAIL_SECURITY=TLS"
 if /i "%EMAIL_USE_SSL%"=="True" set "EMAIL_SECURITY=SSL"
