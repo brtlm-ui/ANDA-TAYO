@@ -5,6 +5,7 @@ REM  Remember: start MySQL in the XAMPP Control Panel before this.
 REM ===================================================================
 setlocal
 cd /d "%~dp0"
+if exist "%~dp0email_config.bat" call "%~dp0email_config.bat"
 if not exist "venv\Scripts\python.exe" (
     echo The venv is missing. Run setup.bat first.
     pause
