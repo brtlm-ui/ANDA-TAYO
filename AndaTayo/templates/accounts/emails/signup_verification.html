@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="x-apple-disable-message-reformatting">
+    <title>Verify your email address</title>
+    <style>
+        @media only screen and (max-width: 600px) {
+            .email-shell { width: 100% !important; }
+            .email-card { padding: 28px 22px !important; }
+            .code-box { font-size: 32px !important; letter-spacing: 8px !important; }
+        }
+    </style>
+</head>
+<body style="margin:0;padding:0;background-color:#f7f3eb;font-family:Arial,Helvetica,sans-serif;color:#20242a;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f7f3eb;">
+        <tr>
+            <td align="center" style="padding:32px 14px;">
+                <table role="presentation" class="email-shell" width="560" cellspacing="0" cellpadding="0" border="0" style="width:560px;max-width:560px;">
+                    <tr>
+                        <td align="center" style="padding:4px 0 22px;">
+                            <img src="{{ logo_url }}" width="187" height="60" alt="Anda Tayo" style="display:block;width:187px;height:auto;border:0;">
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="email-card" style="padding:40px 42px;background-color:#ffffff;border:1px solid #e8e0d4;border-radius:20px;">
+                            <p style="margin:0 0 12px;color:#b86513;font-size:12px;font-weight:bold;letter-spacing:1.6px;text-transform:uppercase;">Email verification</p>
+                            <h1 style="margin:0 0 18px;color:#20242a;font-size:26px;line-height:1.25;">Verify your email address</h1>
+                            <p style="margin:0 0 14px;color:#34383e;font-size:16px;line-height:1.6;">Hi {{ name }},</p>
+                            <p style="margin:0 0 24px;color:#555b63;font-size:15px;line-height:1.7;">
+                                Thanks for signing up for Anda Tayo. Enter this verification code to confirm your email and activate your account.
+                            </p>
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                                <tr>
+                                    <td align="center" style="padding:22px 12px;background-color:#fff8ed;border:1px solid #f3d9b8;border-radius:14px;">
+                                        <span class="code-box" style="color:#20242a;font-family:Arial,Helvetica,sans-serif;font-size:36px;font-weight:bold;letter-spacing:12px;line-height:1.2;">{{ code }}</span>
+                                    </td>
+                                </tr>
+                            </table>
+                            <p style="margin:20px 0 0;color:#555b63;font-size:14px;line-height:1.7;">
+                                Enter this 6-digit code on the email verification screen to finish creating your account. It expires in <strong style="color:#20242a;">5 minutes</strong>.
+                            </p>
+                            <p style="margin:16px 0 0;color:#555b63;font-size:14px;line-height:1.7;">
+                                For your security, never share this code with anyone. Anda Tayo will never ask you to share it.
+                            </p>
+                            <p style="margin:16px 0 0;color:#777d84;font-size:13px;line-height:1.7;">
+                                If you didn’t start this registration, you can safely ignore this email. No account will be activated without the code.
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td align="center" style="padding:22px 12px 0;color:#777d84;font-size:12px;line-height:1.6;">
+                            Anda Tayo · Find your next tambayan<br>
+                            This is an automated account security message.
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>

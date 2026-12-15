@@ -1,0 +1,12 @@
+Hi {{ name }},
+
+Thanks for signing up for Anda Tayo. Enter this verification code on the email verification screen to confirm your email address and activate your account:
+
+{{ code }}
+
+This 6-digit code expires in 5 minutes. Never share it with anyone; Anda Tayo will never ask you to share it.
+
+If you didn’t start this registration, you can safely ignore this email. No account will be activated without the code.
+
+Anda Tayo
+Find your next tambayan

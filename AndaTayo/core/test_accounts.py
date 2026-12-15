@@ -1,13 +1,15 @@
 """Accounts, roles, dashboards, saved spots - the logged-in side of Anda Tayo."""
-from datetime import time
+import re
+from datetime import time, timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
-from .models import Bookmark, Mood, MoodCheckIn, Profile, Review, Spot
+from .models import Bookmark, EmailVerification, Mood, MoodCheckIn, Profile, Review, Spot
 
 User = get_user_model()
 PASSWORD = 'Tambayan-2026!'
@@ -39,19 +41,34 @@ class SignupAndLoginTests(TestCase):
         data.update(overrides)
         return self.client.post(reverse('signup'), data)
 
-    def test_signup_creates_a_student_and_logs_in(self):
+    def signup_code(self):
+        match = re.search(r'(?<!\d)\d{6}(?!\d)', mail.outbox[-1].body)
+        self.assertIsNotNone(match)
+        return match.group(0)
+
+    def test_signup_creates_an_inactive_student_until_email_is_verified(self):
         response = self.signup()
-        self.assertRedirects(response, reverse('mood_checkin'), fetch_redirect_response=False)
+        self.assertRedirects(response, reverse('verify_email'))
         user = User.objects.get(email='ana.reyes@example.com')        # stored lower-case
         self.assertEqual(user.profile.role, Profile.STUDENT)
         self.assertIsNone(user.profile.owner_requested_at)
-        self.assertEqual(int(self.client.session['_auth_user_id']), user.id)
+        self.assertFalse(user.is_active)
+        self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertEqual(self.client.session['pending_email_verification_user_id'], user.id)
+        self.assertTrue(EmailVerification.objects.filter(user=user).exists())
 
     def test_signup_can_request_owner_access(self):
         self.signup(wants_owner='on')
-        profile = User.objects.get(email='ana.reyes@example.com').profile
+        user = User.objects.get(email='ana.reyes@example.com')
+        profile = user.profile
         self.assertEqual(profile.role, Profile.STUDENT)                # still a student until approved
+        self.assertIsNone(profile.owner_requested_at)
+        self.assertTrue(user.email_verification.wants_owner)
+        self.client.post(reverse('verify_email'), {'code': self.signup_code()})
+        profile.refresh_from_db()
         self.assertIsNotNone(profile.owner_requested_at)
+        user.refresh_from_db()
+        self.assertTrue(user.is_active)
 
     def test_signup_validation(self):
         make_user('ana.reyes@example.com')
@@ -65,6 +82,11 @@ class SignupAndLoginTests(TestCase):
         make_user('ana@example.com')
         response = self.client.post(reverse('login'), {'email': 'ANA@example.com', 'password': PASSWORD})
         self.assertRedirects(response, reverse('mood_checkin'), fetch_redirect_response=False)
+
+    def test_unverified_user_cannot_log_in(self):
+        self.signup()
+        self.client.post(reverse('login'), {'email': 'ana.reyes@example.com', 'password': PASSWORD})
+        self.assertNotIn('_auth_user_id', self.client.session)
 
     def test_wrong_password_shows_error(self):
         make_user('ana@example.com')
@@ -143,6 +165,73 @@ class SignupAndLoginTests(TestCase):
         self.assertRedirects(response, reverse('password_reset_done'))
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn('/password-reset/', mail.outbox[0].body)
+
+    def test_signup_sends_branded_html_email_with_expiring_otp(self):
+        self.signup()
+        code = self.signup_code()
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['ana.reyes@example.com'])
+        self.assertEqual(
+            mail.outbox[0].subject,
+            'Verify Your Email Address – Complete Your Registration',
+        )
+        self.assertIn(code, mail.outbox[0].body)
+        html = mail.outbox[0].alternatives[0][0]
+        self.assertIn(code, html)
+        self.assertIn('5 minutes', html)
+        self.assertIn('andatayo_logo.svg', html)
+
+    def test_correct_otp_activates_and_logs_in_user(self):
+        self.signup()
+        user = User.objects.get(email='ana.reyes@example.com')
+
+        response = self.client.post(reverse('verify_email'), {'code': self.signup_code()})
+
+        user.refresh_from_db()
+        self.assertTrue(user.is_active)
+        self.assertEqual(int(self.client.session['_auth_user_id']), user.id)
+        self.assertFalse(EmailVerification.objects.filter(user=user).exists())
+        self.assertRedirects(response, reverse('mood_checkin'), fetch_redirect_response=False)
+
+    def test_incorrect_otp_does_not_activate_account(self):
+        self.signup()
+        user = User.objects.get(email='ana.reyes@example.com')
+        wrong_code = '000000' if self.signup_code() != '000000' else '000001'
+
+        response = self.client.post(reverse('verify_email'), {'code': wrong_code})
+
+        user.refresh_from_db()
+        self.assertFalse(user.is_active)
+        self.assertEqual(user.email_verification.attempts, 1)
+        self.assertContains(response, 'incorrect')
+
+    def test_expired_otp_does_not_activate_account(self):
+        self.signup()
+        user = User.objects.get(email='ana.reyes@example.com')
+        verification = user.email_verification
+        verification.expires_at = timezone.now() - timedelta(seconds=1)
+        verification.save(update_fields=['expires_at'])
+
+        response = self.client.post(reverse('verify_email'), {'code': self.signup_code()})
+
+        user.refresh_from_db()
+        self.assertFalse(user.is_active)
+        self.assertContains(response, 'expired')
+
+    def test_resend_sends_new_otp(self):
+        self.signup()
+        verification = EmailVerification.objects.get(user__email='ana.reyes@example.com')
+        verification.sent_at = timezone.now() - timedelta(minutes=2)
+        verification.attempts = 2
+        verification.save(update_fields=['sent_at', 'attempts'])
+
+        response = self.client.post(reverse('verify_email'), {'action': 'resend'})
+
+        verification.refresh_from_db()
+        self.assertRedirects(response, reverse('verify_email'))
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(verification.attempts, 0)
+        self.assertGreater(verification.expires_at, timezone.now())
 
 
 class AccountPageTests(TestCase):
@@ -225,6 +314,9 @@ class AdminDashboardTests(TestCase):
         self.assertTrue(self.pending.is_approved)
         self.assertIsNotNone(self.pending.approved_at)
         self.assertEqual(self.pending.owner, self.owner)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['owner@example.com'])
+        self.assertIn('Spot approved', mail.outbox[0].subject)
 
     def test_reject_spot_with_reason(self):
         self.client.force_login(self.admin)
@@ -237,6 +329,8 @@ class AdminDashboardTests(TestCase):
         self.assertEqual(list(self.client.get(reverse('dashboard_approvals')).context['pending_spots']), [])
         self.client.force_login(self.owner)
         self.assertContains(self.client.get(reverse('owner_dashboard')), 'See Coffee Spot')
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('Spot update', mail.outbox[0].subject)
 
     def test_owner_request_approve_and_decline(self):
         for decision, expected in (('approve', Profile.OWNER), ('decline', Profile.STUDENT)):

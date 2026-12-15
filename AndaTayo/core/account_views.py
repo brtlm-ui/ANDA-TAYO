@@ -1,6 +1,12 @@
 """Accounts: log in / sign up / log out, account settings, saved spots and "My reviews"."""
+import logging
+import secrets
+from datetime import timedelta
+from smtplib import SMTPException
+
 from django.contrib import messages
-from django.contrib.auth import login, logout, update_session_auth_hash
+from django.contrib.auth import get_user_model, login, logout, update_session_auth_hash
+from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.decorators import login_required
 from django.db.models import Avg, Count
 from django.shortcuts import get_object_or_404, redirect, render
@@ -9,9 +15,19 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from .forms import AccountForm, LoginForm, SignupForm, StyledPasswordChangeForm
-from .models import Amenity, Bookmark, MoodCheckIn, Profile, Spot
+from .forms import AccountForm, EmailVerificationForm, LoginForm, SignupForm, StyledPasswordChangeForm
+from .models import Amenity, Bookmark, EmailVerification, MoodCheckIn, Profile, Spot
 from .roles import get_profile, landing_url, role_of
+from .email_notifications import send_owner_request_received, send_signup_verification_email
+
+
+logger = logging.getLogger(__name__)
+User = get_user_model()
+OTP_EXPIRY = timedelta(minutes=5)
+OTP_RESEND_COOLDOWN = timedelta(seconds=60)
+OTP_MAX_ATTEMPTS = 5
+PENDING_VERIFICATION_SESSION_KEY = 'pending_email_verification_user_id'
+PENDING_VERIFICATION_NEXT_SESSION_KEY = 'pending_email_verification_next'
 
 
 def _checkin_period():
@@ -72,21 +88,114 @@ def signup_view(request):
     form = SignupForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         user = form.save()
-        if form.cleaned_data.get('wants_owner'):
-            profile = get_profile(user)
-            profile.owner_requested_at = timezone.now()
-            profile.save(update_fields=['owner_requested_at'])
-        login(request, user, backend='core.backends.EmailBackend')
-        if form.cleaned_data.get('wants_owner'):
-            messages.success(request, 'Account created! Your Spot Owner request was sent to the admins.')
+        request.session[PENDING_VERIFICATION_SESSION_KEY] = user.pk
+        request.session[PENDING_VERIFICATION_NEXT_SESSION_KEY] = _safe_next(request)
+        verification, code = _issue_email_verification(
+            user, wants_owner=form.cleaned_data.get('wants_owner', False),
+        )
+        try:
+            _send_verification_code(request, user, code)
+        except (OSError, SMTPException):
+            logger.exception('Could not send signup verification email for user %s', user.pk)
+            verification.sent_at = timezone.now() - OTP_RESEND_COOLDOWN
+            verification.save(update_fields=['sent_at'])
+            messages.error(request, 'We could not send your verification email. Please try sending a new code.')
         else:
-            messages.success(request, f'Welcome to Anda Tayo, {user.first_name}!')
-        checkin = _checkin_url(user)
-        return checkin or redirect(_safe_next(request) or 'home')
+            messages.success(request, 'We sent a 6-digit verification code to your email address.')
+        return redirect('verify_email')
     return render(request, 'accounts/signup.html', {
         'form': form, 'next': _safe_next(request), 'hero_photo': _hero('Dennis Coffee Garden'),
     })
 
+
+def _issue_email_verification(user, wants_owner=False):
+    code = f'{secrets.randbelow(1_000_000):06d}'
+    now = timezone.now()
+    verification, _ = EmailVerification.objects.update_or_create(
+        user=user,
+        defaults={
+            'code_hash': make_password(code),
+            'expires_at': now + OTP_EXPIRY,
+            'sent_at': now,
+            'attempts': 0,
+            'wants_owner': wants_owner,
+        },
+    )
+    return verification, code
+
+
+def _send_verification_code(request, user, code):
+    send_signup_verification_email(user, code, request)
+
+
+def verify_email(request):
+    user_id = request.session.get(PENDING_VERIFICATION_SESSION_KEY)
+    user = User.objects.filter(pk=user_id, is_active=False).first() if user_id else None
+    if user is None:
+        request.session.pop(PENDING_VERIFICATION_SESSION_KEY, None)
+        request.session.pop(PENDING_VERIFICATION_NEXT_SESSION_KEY, None)
+        messages.info(request, 'Create an account first to verify an email address.')
+        return redirect('signup')
+
+    verification = EmailVerification.objects.filter(user=user).first()
+    if verification is None:
+        messages.error(request, 'No active verification code was found. Please sign up again.')
+        return redirect('signup')
+
+    form = EmailVerificationForm(request.POST or None)
+    if request.method == 'POST' and request.POST.get('action') == 'resend':
+        now = timezone.now()
+        available_at = verification.sent_at + OTP_RESEND_COOLDOWN
+        if now < available_at:
+            wait_seconds = max(1, int((available_at - now).total_seconds()))
+            messages.error(request, f'Please wait {wait_seconds} seconds before requesting another code.')
+        else:
+            verification, code = _issue_email_verification(user, verification.wants_owner)
+            try:
+                _send_verification_code(request, user, code)
+            except (OSError, SMTPException):
+                logger.exception('Could not resend signup verification email for user %s', user.pk)
+                verification.sent_at = timezone.now() - OTP_RESEND_COOLDOWN
+                verification.save(update_fields=['sent_at'])
+                messages.error(request, 'We could not send your verification email. Please try again.')
+            else:
+                messages.success(request, 'A new verification code was sent. It expires in 5 minutes.')
+        return redirect('verify_email')
+
+    if request.method == 'POST' and form.is_valid():
+        now = timezone.now()
+        if verification.attempts >= OTP_MAX_ATTEMPTS:
+            form.add_error('code', 'Too many incorrect attempts. Request a new code to continue.')
+        elif now >= verification.expires_at:
+            form.add_error('code', 'That code has expired. Request a new code to continue.')
+        elif check_password(form.cleaned_data['code'], verification.code_hash):
+            user.is_active = True
+            user.save(update_fields=['is_active'])
+            wants_owner = verification.wants_owner
+            verification.delete()
+            request.session.pop(PENDING_VERIFICATION_SESSION_KEY, None)
+            next_url = request.session.pop(PENDING_VERIFICATION_NEXT_SESSION_KEY, '')
+            if wants_owner:
+                profile = get_profile(user)
+                profile.owner_requested_at = now
+                profile.save(update_fields=['owner_requested_at'])
+                send_owner_request_received(user)
+            login(request, user, backend='core.backends.EmailBackend')
+            messages.success(request, f'Your email is verified. Welcome to Anda Tayo, {user.first_name}!')
+            return _checkin_url(user) or redirect(next_url or landing_url(user))
+        else:
+            verification.attempts += 1
+            verification.save(update_fields=['attempts'])
+            remaining = OTP_MAX_ATTEMPTS - verification.attempts
+            if remaining:
+                form.add_error('code', f'That code is incorrect. You have {remaining} attempt(s) left.')
+            else:
+                form.add_error('code', 'Too many incorrect attempts. Request a new code to continue.')
+
+    return render(request, 'accounts/verify_email.html', {
+        'form': form,
+        'email': user.email,
+    })
 
 @login_required
 def mood_checkin(request):
@@ -192,6 +301,7 @@ def request_owner(request):
     if role_of(request.user) == Profile.STUDENT and not profile.owner_requested_at:
         profile.owner_requested_at = timezone.now()
         profile.save(update_fields=['owner_requested_at'])
+        send_owner_request_received(request.user)
         messages.success(request, 'Request sent! An admin will review it soon.')
     return redirect('account')
 

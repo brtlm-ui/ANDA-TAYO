@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 
 from .models import Profile, Review, Spot
 from .roles import ROLE_STYLE, admin_required, get_profile, owner_required, pending_counts
+from .email_notifications import send_owner_decision_email, send_spot_decision_email
 
 User = get_user_model()
 
@@ -115,6 +116,7 @@ def approve_spot(request, id):
     if spot.owner_id is None and spot.submitted_by and get_profile(spot.submitted_by).role == Profile.OWNER:
         spot.owner = spot.submitted_by
     spot.save()
+    send_spot_decision_email(spot, approved=True)
     messages.success(request, f'"{spot.name}" is now live.')
     return _back(request, 'dashboard_approvals')
 
@@ -128,6 +130,7 @@ def reject_spot(request, id):
     full = '. '.join(part for part in (reason, note) if part)[:200] or 'Not approved'
     spot.is_approved, spot.rejected_at, spot.rejection_reason = False, timezone.now(), full
     spot.save(update_fields=['is_approved', 'rejected_at', 'rejection_reason'])
+    send_spot_decision_email(spot, approved=False)
     messages.success(request, f'"{spot.name}" was rejected. The submitter will see your reason.')
     return _back(request, 'dashboard_approvals')
 
@@ -139,11 +142,14 @@ def decide_owner_request(request, user_id):
     who = profile.user.get_full_name() or profile.user.email
     if request.POST.get('decision') == 'approve':
         profile.role = Profile.OWNER
+        approved = True
         messages.success(request, f'{who} is now a Spot Owner.')
     else:
+        approved = False
         messages.success(request, f"{who}'s Spot Owner request was declined.")
     profile.owner_requested_at = None
     profile.save(update_fields=['role', 'owner_requested_at'])
+    send_owner_decision_email(profile.user, approved)
     return _back(request, 'dashboard_approvals')
 
 

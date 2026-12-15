@@ -91,3 +91,20 @@ same version that saved it.
 - Uploaded photos go to `AndaTayo/media/` (not committed). The demo photos are restored by
   `python manage.py seed_demo`.
 - Run the tests: `cd AndaTayo` then `python manage.py test core`
+
+## Email configuration
+
+New accounts must verify their email with a 6-digit OTP before they can log in. The code
+expires after 5 minutes and can be resent once per minute. For local development, the
+verification email is printed to the Django runserver console. To send real email, set
+environment variables before starting Django:
+
+```
+set EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+set EMAIL_HOST=smtp.example.com
+set EMAIL_PORT=587
+set EMAIL_HOST_USER=your-account@example.com
+set EMAIL_HOST_PASSWORD=your-app-password
+set EMAIL_USE_TLS=True
+set DEFAULT_FROM_EMAIL=Anda Tayo <no-reply@example.com>
+```

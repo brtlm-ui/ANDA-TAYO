@@ -209,6 +209,19 @@ class Profile(models.Model):
         return f'{self.user} ({self.get_role_display()})'
 
 
+class EmailVerification(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                                related_name='email_verification')
+    code_hash = models.CharField(max_length=128)
+    expires_at = models.DateTimeField()
+    sent_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    wants_owner = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f'Email verification for {self.user}'
+
+
 class Bookmark(models.Model):
     """A spot a user saved for later."""
 

@@ -38,6 +38,7 @@ urlpatterns = [
     path('login/', account_views.login_view, name='login'),
     path('logout/', account_views.logout_view, name='logout'),
     path('signup/', account_views.signup_view, name='signup'),
+    path('verify-email/', account_views.verify_email, name='verify_email'),
     path('account/', account_views.account_view, name='account'),
     path('account/request-owner/', account_views.request_owner, name='request_owner'),
     path('account/saved/', account_views.saved_spots, name='saved_spots'),

@@ -165,7 +165,29 @@ class SignupForm(TailwindMixin, forms.Form):
         d = self.cleaned_data
         # username = email, so the default Django machinery (and /admin/) keeps working
         return User.objects.create_user(username=d['email'], email=d['email'], password=d['password1'],
-                                        first_name=d['full_name'].strip()[:150])
+                                        first_name=d['full_name'].strip()[:150], is_active=False)
+
+
+class EmailVerificationForm(TailwindMixin, forms.Form):
+    code = forms.CharField(
+        label='6-digit verification code',
+        min_length=6,
+        max_length=6,
+        strip=True,
+        widget=forms.TextInput(attrs={
+            'autocomplete': 'one-time-code',
+            'inputmode': 'numeric',
+            'pattern': '[0-9]{6}',
+            'placeholder': '000000',
+            'maxlength': '6',
+        }),
+    )
+
+    def clean_code(self):
+        code = self.cleaned_data['code']
+        if not code.isdigit():
+            raise forms.ValidationError('Enter the six-digit code from your email.')
+        return code
 
 
 class AccountForm(TailwindMixin, forms.Form):
