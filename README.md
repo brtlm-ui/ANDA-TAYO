@@ -58,6 +58,30 @@ Log in at `/login/` with the email **or** the username. Password for all: `AndaT
 
 Remove them before going online: `python manage.py seed_accounts --remove`.
 
+## Machine learning: mood prediction
+
+The AM/PM check-in uses a trained model to guess the student's mood (Deep Focus, Barkada Energy,
+Aesthetic & Shoots or Tipid / Budget). That guess is shown on the map and decides which spots are recommended.
+
+| File | What it does |
+|---|---|
+| `AndaTayo/ml/dataset/mood_checkins.csv` | Training data: check-in answers + the mood that fits |
+| `AndaTayo/ml/dataset/make_synthetic_dataset.py` | Makes the starter (synthetic) dataset |
+| `AndaTayo/ml/features.py` | Turns answers into the 20 numbers the model reads (shared by training and Django) |
+| `AndaTayo/ml/train.py` | Trains a RandomForestClassifier, prints accuracy, saves `mood_model.pkl` |
+| `AndaTayo/core/ml.py` | Loads `mood_model.pkl` once and predicts. Falls back to the old rules if it is missing |
+
+Retrain after changing the dataset:
+
+```
+cd AndaTayo\ml
+python train.py
+```
+
+To use real survey answers, add rows to `mood_checkins.csv` with the same columns and `source=survey`,
+then retrain. `scikit-learn` is pinned in `requirements.txt` because the `.pkl` file must be loaded by the
+same version that saved it.
+
 ## Notes
 
 - Database settings are in `AndaTayo/AndaTayo/settings.py` (`andatayo_db`, user `root`, no password,

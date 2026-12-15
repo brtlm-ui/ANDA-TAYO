@@ -14,3 +14,30 @@ AndaTayo/media/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Python junk
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Local environment and IDE
+.env
+.idea/
+.vscode/
+
+# Local database
+db.sqlite3
+
+# Temporary files
+*.log
+.DS_Store
+Thumbs.db
+
+# Claude local configuration
+.claude/
+

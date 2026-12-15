@@ -1,3 +1,9 @@
 Django>=6.1
 mysqlclient>=2.2
 Pillow>=11.0
+# Machine learning (mood prediction, see AndaTayo/ml/)
+numpy>=2.3
+pandas>=2.3
+joblib>=1.5
+# Pinned: ml/mood_model.pkl was saved with this version. If you change it, re-run ml/train.py.
+scikit-learn==1.9.1
